@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Equamoov — Brainstorming</title>
+<script>/* la table : rien de l'ancien mur ne doit apparaître pendant le chargement */ if (/[?&]table\b/.test(location.search)) document.documentElement.classList.add('tbl');</script>
+<style>html.tbl, html.tbl body { background: #F4F4F4 !important; } html.tbl body > *:not(#p-table):not(#p-couv):not(#p-voile) { visibility: hidden !important; }</style>
 <script>if (!/[?&]direct\b/.test(location.search)) location.replace(location.pathname + '?presentation&table&direct');</script>
 <meta name="robots" content="noindex, nofollow">
 <style>

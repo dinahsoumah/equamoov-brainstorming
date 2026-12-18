@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Equamoov — Symbole, ta sélection, les deux sessions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; background: #F4F4F4; color: #111; padding: 32px 24px 96px; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.6; }
+  section { margin-bottom: 48px; }
+  .tete { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .tete button { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #C7C7CC; text-align: center; line-height: 28px; font-size: 14px; background: #fff; }
+  section.pris .tete button { background: #111; color: #fff; border-color: #111; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; }
+  .case { position: relative; aspect-ratio: 1; background: #fff; cursor: pointer; }
+  .case img { width: 100%; height: 100%; object-fit: contain; padding: 0; display: block; }
+  .case.photo img { padding: 0; }
+  .case .v { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: #111; color: #fff; font-size: 13px; line-height: 24px; text-align: center; display: none; }
+  .case.pris { outline: 3px solid #111; outline-offset: -3px; }
+  .case.pris .v { display: block; }
+  #barre { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 20px; align-items: center; background: #fff; padding: 10px 16px; white-space: nowrap; }
+  #barre button { all: unset; cursor: pointer; }
+  body.sans-barre #barre { display: none; }
+  /* la validation est retirée (18 déc.) : plus de rond, plus de coche, plus de contour, plus de barre ; les images ne se cliquent plus */
+  .tete button, .case .v, #barre { display: none !important; }
+  .case, .case.pris { cursor: default; outline: none; }
+</style>
+</head>
+<body>
+<div id="tout"></div>
+<div id="barre" class="mono"><span id="compte"></span><button id="filtre">Voir la sélection</button><button id="x">×</button></div>
+<script>
+/* Tous les courants de la session 2 sur une seule page. Un clic sur une image la sélectionne ;
+   le rond à côté d'un nom sélectionne tout le courant. La sélection est gardée dans ce navigateur. Échap : la barre. */
+const COURANTS = [{"nom": "Session 1 · Lames parallèles", "sens": "", "images": [{"src": "logo-courants/extraits/02.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/ef/94/ee/ef94eef196a2bf02f826cd448f51c5d8.jpg"}, {"src": "logo-courants/extraits/01.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/2b/48/42/2b48422237a9f6e86b9f9a9d8fe777d6.jpg"}]}, {"nom": "Session 1 · Lames en rotation", "sens": "", "images": [{"src": "logo-courants/extraits/03.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/a2/63/a9/a263a958f0847b878244effa790d1aeb.jpg"}]}, {"nom": "Session 1 · Ruban plié", "sens": "", "images": [{"src": "logo-courants/extraits/04.png?v=3", "leg": "Parloa · ta référence", "orig": "logo-courants/ref-parloa.jpg"}, {"src": "logo-courants/extraits/05.png?v=3", "leg": "Heart Aerospace · Kurppa Hosk · 2019", "orig": "https://cdn.sanity.io/images/0y14le4e/production/b3d3af8ed4e022eb5dd1074f6ae04ee3b0f85305-520x294.png"}, {"src": "logo-courants/extraits/06.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/e7/d4/6c/e7d46cc24fadb20134599eaf688bf989.jpg"}]}, {"nom": "Session 1 · Géométrie pleine", "sens": "", "images": [{"src": "logo-courants/extraits/07.png?v=3", "leg": "Pinterest · session 2", "orig": "https://i.pinimg.com/originals/45/18/c6/4518c6ac07451ddbd16d073d6a0d3329.png"}]}, {"nom": "Session 2 · Écho", "sens": "Une forme suivie de ses répliques, qui se décalent ou s'amenuisent : le rond du « oo » qui se répète, le mouvement lu comme une suite d'états.", "images": [{"src": "logo-courants/extraits/08.png?v=3", "leg": "Moon · Rafael Serra", "orig": "https://i.pinimg.com/originals/7a/f6/b4/7af6b4bc00b8e7d763cc4091b5ca6abf.png"}, {"src": "logo-courants/extraits/09.png?v=3", "leg": "Studio of Art 1981–92, Séoul", "orig": "https://i.pinimg.com/originals/72/3d/0a/723d0acc15b293cc25bb107afba7a91e.png"}, {"src": "logo-courants/extraits/10.png?v=3", "leg": "Non identifiée · Non identifié · Non précisée", "orig": "https://i.pinimg.com/originals/26/07/0d/26070d0e1aa8e6a9d24d2b4f1ba381e1.jpg"}, {"src": "logo-courants/extraits/11.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/9f/e6/0c/9fe60c8f064296775574c4323e1f34b0.png"}, {"src": "logo-courants/extraits/12.png?v=3", "leg": "The Rings Method · non précisé · non précisé", "orig": "https://i.pinimg.com/originals/8d/e6/20/8de620cf278bb5101b87b2c027647b7a.jpg"}, {"src": "logo-courants/extraits/13.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/cc/4a/91/cc4a91346d844dd0829f5f97abbbf0f5.jpg"}, {"src": "logo-courants/extraits/15.png?v=3", "leg": "Signe · Victor Brands · 2024", "orig": "https://i.pinimg.com/originals/3e/a6/4c/3ea64c3d75b3abc9625e900399894b7a.jpg"}]}, {"nom": "Session 2 · Module", "sens": "Des carrés et des ronds assemblés sur une même grille, à surfaces égales : la construction calme, qui tourne ou s'emboîte.", "images": [{"src": "logo-courants/extraits/16.png?v=3", "leg": "Smart Stream · Pony · 2026", "orig": "https://bpando.org/wp-content/uploads/1-Smart-Stream-Logo-Pony-2026-BPO-copy.svg"}, {"src": "logo-courants/extraits/17.png?v=3", "leg": "Woowbe · Erretres · non précisé", "orig": "https://i.pinimg.com/originals/18/a2/5f/18a25f97502f891b44e76fa6b5f38c6d.jpg"}, {"src": "logo-courants/extraits/18.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/b6/06/6d/b6066d8e05e5beba5ec0955781115330.jpg"}, {"src": "logo-courants/extraits/19.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/9d/74/f9/9d74f9e6ef9dfa4b85a963a445943770.jpg"}, {"src": "logo-courants/extraits/20.png?v=3", "leg": "Pinterest", "orig": "https://i.pinimg.com/originals/12/d0/d3/12d0d39745fd1a092e047fc097fb804e.png"}]}, {"nom": "Tes ajouts", "sens": "", "images": [{"src": "logo-courants/extraits/23.png?v=3", "leg": "CFS · Compliance Finance Sales · Moscou", "orig": "logo-courants/ref-cfs.jpg"}, {"src": "logo-courants/extraits/24.png?v=3", "leg": "International Vexillological Society", "orig": "logo-courants/ref-ivs.jpg"}, {"src": "logo-courants/extraits/25.png?v=3", "leg": "Haste & Hour", "orig": "logo-courants/ref-haste-hour.jpg"}, {"src": "logo-courants/extraits/26.png?v=3", "leg": "Kinetic Capital", "orig": "logo-courants/ref-kinetic.jpg"}]}];
+const CLE = 'equamoov-logo-recap';
+let pris = new Set(); try { pris = new Set(JSON.parse(localStorage.getItem(CLE) || '[]')); } catch {}
+const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const deux = k => String(k).padStart(2, '0');
+document.getElementById('tout').innerHTML = COURANTS.map((c, k) => `<section data-k="${k}"><div class="tete"><button title="Tout le courant">✓</button><span class="mono">${deux(k + 1)} ${esc(c.nom)}</span></div><div class="grille">${c.images.map(m => `<div class="case${/pinimg|ref-|sanity/.test(m.src) ? ' photo' : ''}" data-s="${esc(m.src)}" title="${esc(m.leg)}"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="${esc(m.src)}"><i class="v">✓</i></div>`).join('')}</div></section>`).join('');
+const maj = () => {
+  document.querySelectorAll('.case').forEach(e => e.classList.toggle('pris', pris.has(e.dataset.s)));
+  document.querySelectorAll('section').forEach(s => { const cs = [...s.querySelectorAll('.case')]; s.classList.toggle('pris', cs.length && cs.every(e => pris.has(e.dataset.s))); });
+  document.getElementById('compte').textContent = pris.size + (pris.size > 1 ? ' images choisies' : ' image choisie');
+  localStorage.setItem(CLE, JSON.stringify([...pris]));
+};
+document.getElementById('tout').addEventListener('click', e => {
+  return; // la sélection par clic est retirée
+  const c = e.target.closest('.case'), b = e.target.closest('.tete button');
+  if (c) { pris.has(c.dataset.s) ? pris.delete(c.dataset.s) : pris.add(c.dataset.s); }
+  else if (b) { const cs = [...b.closest('section').querySelectorAll('.case')], tous = cs.every(e => pris.has(e.dataset.s)); cs.forEach(e => tous ? pris.delete(e.dataset.s) : pris.add(e.dataset.s)); }
+  else return; maj();
+});
+let filtre = false;
+document.getElementById('filtre').onclick = () => { filtre = !filtre; document.getElementById('filtre').textContent = filtre ? 'Tout revoir' : 'Voir la sélection';
+  document.querySelectorAll('.case').forEach(e => e.style.display = filtre && !pris.has(e.dataset.s) ? 'none' : '');
+  document.querySelectorAll('section').forEach(s => s.style.display = filtre && !s.querySelector('.case.pris') ? 'none' : ''); };
+document.getElementById('x').onclick = () => document.body.classList.add('sans-barre');
+addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.toggle('sans-barre'); });
+maj();
+</script>
+</body>
+</html>

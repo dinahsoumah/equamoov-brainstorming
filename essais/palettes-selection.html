@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equamoov — Palettes, la sélection</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; background: #111; color: #111; overflow: hidden; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.6; }
+
+  /* une palette, pleine page : le champ à gauche, les teintes à droite */
+  #fiche { position: fixed; inset: 0; display: grid; grid-template-columns: 58fr 42fr; }
+  #champ { position: relative; overflow: hidden; }
+  #champ::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); opacity: .16; mix-blend-mode: overlay; pointer-events: none; }
+  #champ::before { content: ""; position: absolute; inset: 0; background: var(--bas, none); -webkit-mask-image: linear-gradient(180deg, transparent 18%, #000 86%); mask-image: linear-gradient(180deg, transparent 18%, #000 86%); pointer-events: none; }
+  #champ .haut { position: absolute; left: 40px; top: 36px; z-index: 1; }
+  #champ .reperes { position: absolute; left: 40px; top: 100px; z-index: 1; opacity: .72; }
+  #champ .nom { position: absolute; left: 40px; right: 40px; top: 50%; transform: translateY(-50%); z-index: 1; font-size: clamp(40px, 5.4vw, 92px); font-weight: 400; letter-spacing: .02em; }
+  #champ .idee { position: absolute; left: 40px; bottom: 88px; z-index: 1; font-size: clamp(18px, 1.7vw, 26px); font-weight: 300; line-height: 1.35; letter-spacing: -.005em; }
+  #teintes { display: flex; flex-direction: column; }
+  .teinte { display: grid; grid-template-columns: 1fr; align-items: start; gap: 20px; padding: 26px 32px; min-height: 0; overflow: hidden; }
+  .teinte .n { font-size: 17px; font-weight: 500; letter-spacing: -.005em; }
+  .teinte .mono { white-space: nowrap; }
+  .teinte .r { text-align: right; white-space: normal; }
+
+  /* toutes les palettes côte à côte */
+  #toutes { position: fixed; inset: 0; display: none; background: #F4F4F4; }
+  body.toutes #toutes { display: grid; } body.toutes #fiche { display: none; }
+  .col { position: relative; display: flex; flex-direction: column; cursor: pointer; min-width: 0; }
+  .col .g { flex: 1.5; position: relative; }
+  .col .g .mono { position: absolute; left: 14px; top: 14px; right: 14px; }
+  .col .s { flex: 1; display: flex; flex-direction: column; }
+  .col .ret { position: absolute; right: 14px; bottom: 14px; width: 10px; height: 10px; background: currentColor; display: none; }
+  .col.retenue .ret { display: block; }
+
+  /* la barre du banc */
+  #barre { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 20px; padding: 10px 16px; background: #fff; color: #111; border: 1px solid #D2D2D7; white-space: nowrap; }
+  #barre button { all: unset; cursor: pointer; }
+  #barre .ret.on { font-weight: 600; }
+  body.sans-barre #barre { display: none; }
+</style>
+</head>
+<body>
+<div id="fiche"><div id="champ"><div class="haut mono"></div></div><div id="teintes"></div></div>
+<div id="toutes"></div>
+<div id="barre" class="mono"><button data-d="-1">←</button><span id="ou"></span><button data-d="1">→</button><button class="ret">Retenir</button><button class="vue">Tout voir</button><button class="x">×</button></div>
+<script>
+/* Les 17 palettes retenues sur les quatre bancs, réunies pour la sélection finale (deux rangées dans la vue d'ensemble).
+   À l'écran, seulement des numéros : les noms des palettes restent ici, pour ne pas influencer le choix.
+   Teintes dans l'ordre : fond, surface, couleur de marque, seconde teinte, texte. Le poids dit la hauteur de la bande. */
+const PALETTES = [
+  { nom: "Obsidienne", champ: ['#0B0B0D 0%', '#2A2D32 26%', '#55646F 54%', '#B9BDBF 80%', '#E6E5E2 100%'],
+    teintes: [['', '#0B0B0D', '', 4.5], ['', '#2A2D32', '', 2], ['', '#55646F', '', 1.5], ['', '#E6E5E2', '', 3]] },
+  { nom: "Carrara", champ: ['#FCFCFD 0%', '#E8E8ED 42%', '#D8D2EC 70%', '#BFE9E6 100%'],
+    teintes: [['', '#FCFCFD', '', 5.5], ['', '#E8E8ED', '', 2.5], ['', '#45454F', '', 2], ['', '#8800F0', '', 1], ['', '#00D5C7', '', 0.6]] },
+  { nom: "Lagune", champ: ['#12292E 0%', '#1F6F78 38%', '#50B1C5 62%', '#EDE6D8 88%', '#FBF8F1 100%'],
+    teintes: [['', '#FBF8F1', '', 5], ['', '#EDE6D8', '', 2], ['', '#1F6F78', '', 2], ['', '#50B1C5', '', 0.8], ['', '#12292E', '', 2]] },
+  { nom: "Grenat", champ: ['#2B2420 0%', '#4A1C28 30%', '#6B2737 56%', '#E9DFD0 88%', '#F7F2EA 100%'],
+    teintes: [['', '#F7F2EA', '', 5], ['', '#E9DFD0', '', 2], ['', '#6B2737', '', 2.5], ['', '#E0A537', '', 0.7], ['', '#2B2420', '', 2]] },
+  { nom: "Outremer", champ: ['#F4EFE4 0%', '#E6DFD1 28%', '#899498 54%', '#395A8E 80%', '#181B26 100%'],
+    teintes: [['', '#F4EFE4', '', 5], ['', '#E6DFD1', '', 2], ['', '#899498', '', 1], ['', '#395A8E', '', 2], ['', '#181B26', '', 2]] },
+  { nom: "Lin", champ: ['#191817 0%', '#82847F 46%', '#E6E2DB 84%', '#F3EEE7 100%'],
+    teintes: [['', '#F3EEE7', '', 5], ['', '#E6E2DB', '', 2.5], ['', '#ACA69F', '', 1], ['', '#82847F', '', 1.5], ['', '#191817', '', 3]] },
+  { nom: "Nuage 50", champ: ['#161D27 0%', '#2B3A4E 42%', '#E1DEDE 84%', '#F3F2EE 100%'],
+    teintes: [['', '#F3F2EE', '', 5], ['', '#E1DEDE', '', 2], ['', '#2B3A4E', '', 2.5], ['', '#CDB58A', '', 0.8], ['', '#161D27', '', 2]] },
+  { nom: "Bleu Nil", champ: ['#F7F9FA 0%', '#D5E6EE 36%', '#5A9AB8 100%'],
+    teintes: [['', '#F7F9FA', '', 5], ['', '#D5E6EE', '', 2.5], ['', '#5A9AB8', '', 2], ['', '#2C5266', '', 1.5], ['', '#14201E', '', 2]] },
+  { nom: "Brou et ciel", champ: ['#9DB4C8 0%', '#EAE2D3 42%', '#8C7460 70%', '#4A2F1E 100%'],
+    teintes: [['', '#F7F3EA', '', 5], ['', '#EAE2D3', '', 2], ['', '#4A2F1E', '', 2.5], ['', '#9DB4C8', '', 1.2], ['', '#2A1C14', '', 2]] },
+  { nom: "Kinuta", champ: ['#2B3733 0%', '#819C8B 50%', '#DCE5DD 86%', '#F4F6F2 100%'],
+    teintes: [['', '#F4F6F2', '', 5], ['', '#DCE5DD', '', 2], ['', '#819C8B', '', 2.5], ['', '#97867C', '', 1], ['', '#2B3733', '', 2]] },
+  { nom: "Bronze et étain", champ: ['#23221B 0%', '#57533A 40%', '#A1A093 72%', '#E3DDCF 90%', '#F4F1E9 100%'],
+    teintes: [['', '#F4F1E9', '', 5], ['', '#E3DDCF', '', 2], ['', '#57533A', '', 2.5], ['', '#A1A093', '', 1.2], ['', '#23221B', '', 2]] },
+  { nom: "Heure grise", champ: ['#202830 0%', '#536878 42%', '#B4BCC0 76%', '#DBE0E3 90%', '#F1F3F4 100%'],
+    teintes: [['', '#F1F3F4', '', 5], ['', '#DBE0E3', '', 2], ['', '#536878', '', 2.5], ['', '#B4BCC0', '', 1.2], ['', '#202830', '', 2]] },
+  { nom: "Tourterelle", champ: ['#2A2221 0%', '#766661 40%', '#B19693 68%', '#E7DEDA 88%', '#F6F2EF 100%'],
+    teintes: [['', '#F6F2EF', '', 5], ['', '#E7DEDA', '', 2], ['', '#766661', '', 2.5], ['', '#B19693', '', 1.2], ['', '#2A2221', '', 2]] },
+  { nom: "Olivier", champ: ['#25241D 0%', '#5B5842 40%', '#BAB191 72%', '#E3DDC9 90%', '#F4F1E6 100%'],
+    teintes: [['', '#F4F1E6', '', 5], ['', '#E3DDC9', '', 2], ['', '#5B5842', '', 2.5], ['', '#BAB191', '', 1.2], ['', '#25241D', '', 2]] },
+  { nom: "Cent gris", champ: ['#1C1C1C 0%', '#6E5F57 30%', '#586B7C 62%', '#ECE8DC 88%', '#FCFAF2 100%'],
+    teintes: [['', '#FCFAF2', '', 5], ['', '#ECE8DC', '', 2], ['', '#586B7C', '', 2.5], ['', '#6E5F57', '', 1.2], ['', '#1C1C1C', '', 2]] },
+  { nom: "Gneiss", champ: ['#2B2522 0%', '#766051 40%', '#9C9D9A 70%', '#E1DCD4 88%', '#F3F0EB 100%'],
+    teintes: [['', '#F3F0EB', '', 5], ['', '#E1DCD4', '', 2], ['', '#766051', '', 2.5], ['', '#9C9D9A', '', 1.2], ['', '#2B2522', '', 2]] },
+  { nom: "Moraine", champ: ['#25241D 0%', '#515744 28%', '#8AA1A6 62%', '#DDE3DF 88%', '#F1F3EF 100%'],
+    teintes: [['', '#F1F3EF', '', 5], ['', '#DDE3DF', '', 2], ['', '#8AA1A6', '', 2.5], ['', '#515744', '', 1.2], ['', '#25241D', '', 2]] },
+  { nom: "Terre et ciel", champ: ['#DCDCDA 0%', '#4A4449 100%'],
+    css: 'linear-gradient(90deg, #DADAD8 0%, #D2CFCC 24%, #A8887A 46%, #80452E 66%, #7B3A22 100%)',
+    bas: 'linear-gradient(90deg, #8CC8E8 0%, #8FC2DE 22%, #7F97AA 46%, #5E5258 66%, #4A4449 100%)',
+    vue: 'linear-gradient(165deg, #DADAD8 0%, #8CC8E8 34%, #7B3A22 70%, #4A4449 100%)',
+    teintes: [['', '#F3F1EC', '', 5], ['', '#D9DAD8', '', 2], ['', '#7B3A22', '', 2.5], ['', '#8CC8E8', '', 1.5], ['', '#2E2729', '', 2]] },
+];
+// les numéros restent ceux du banc d'origine, même quand une palette est retirée
+PALETTES.forEach((p, k) => p.num = k + 1);
+const RETIREES = [3, 2];
+RETIREES.forEach(n => PALETTES.splice(PALETTES.findIndex(p => p.num === n), 1));
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = h => { const [r, g, b] = rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const encre = h => lum(h) > .32 ? '#111214' : '#F4F4F4';   // le texte posé sur une teinte
+const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const degrade = p => p.css || `linear-gradient(180deg, ${p.champ.join(', ')})`;
+
+const CLE = 'equamoov-palettes-finale';
+let retenues = []; try { retenues = JSON.parse(localStorage.getItem(CLE) || '[]'); } catch {}
+const P = new URLSearchParams(location.search), N = PALETTES.length, deux = k => String(k).padStart(2, '0');
+let i = Math.max(0, Math.min(N - 1, (+P.get('p') || 1) - 1));
+
+const $ = s => document.querySelector(s);
+function montrer() {
+  const p = PALETTES[i], prem = p.champ[0].slice(0, 7), der = p.champ[p.champ.length - 1].slice(0, 7), fond = p.teintes[0][1];
+  $('#champ').style.background = degrade(p); $('#champ').style.setProperty('--bas', p.bas || 'none');
+  $('#champ .haut').innerHTML = deux(p.num);
+  $('#champ .haut').style.color = encre(prem);
+  $('#teintes').innerHTML = p.teintes.map(([n, h, r, w], k) => { const e = encre(h), [R, G, B] = rgb(h);
+    return `<div class="teinte" style="flex:${w}; background:${h}; color:${e}"><div class="mono">HEX ${h.slice(1)}<br>RGB ${R}, ${G}, ${B}</div></div>`; }).join('');
+  $('#ou').textContent = deux(p.num);
+  const on = retenues.includes(p.nom);
+  $('#barre .ret').textContent = on ? 'Retenue' : 'Retenir'; $('#barre .ret').classList.toggle('on', on);
+  history.replaceState(null, '', '?p=' + (i + 1) + (document.body.classList.contains('toutes') ? '&vue=toutes' : ''));
+  document.querySelectorAll('.col').forEach((c, k) => c.classList.toggle('retenue', retenues.includes(PALETTES[k].nom)));
+}
+$('#toutes').style.gridTemplateColumns = `repeat(${Math.ceil(N / 2)}, 1fr)`; $('#toutes').style.gridAutoRows = '1fr';
+$('#toutes').innerHTML = PALETTES.map((p, k) => `<div class="col" data-k="${k}"><div class="g" style="background:${p.vue || degrade(p)}; color:${encre(p.champ[0].slice(0, 7))}"><div class="mono">${deux(p.num)}</div><i class="ret" style="color:${encre(p.champ[p.champ.length - 1].slice(0, 7))}"></i></div><div class="s">${p.teintes.map(([, h, , w]) => `<div style="flex:${w}; background:${h}"></div>`).join('')}</div></div>`).join('');
+const aller = d => { i = (i + d + N) % N; montrer(); };
+const retenir = () => { const n = PALETTES[i].nom; retenues = retenues.includes(n) ? retenues.filter(x => x !== n) : [...retenues, n]; localStorage.setItem(CLE, JSON.stringify(retenues)); montrer(); };
+const vue = v => { document.body.classList.toggle('toutes', v); $('#barre .vue').textContent = v ? 'Une à une' : 'Tout voir'; montrer(); };
+$('#toutes').addEventListener('click', e => { const c = e.target.closest('.col'); if (!c) return; i = +c.dataset.k; vue(false); });
+$('#barre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.d) aller(+b.dataset.d); else if (b.classList.contains('ret')) retenir(); else if (b.classList.contains('vue')) vue(!document.body.classList.contains('toutes')); else document.body.classList.add('sans-barre'); });
+const INTEGRE = P.get('integre') === '1';
+if (INTEGRE) { document.body.classList.add('sans-barre'); $('#fiche').style.cursor = 'pointer'; $('#fiche').addEventListener('click', () => vue(true)); window.retour = () => vue(true); }
+addEventListener('keydown', e => {
+  if (INTEGRE) { parent.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, bubbles: true })); return; }
+  if (e.key === 'ArrowRight') aller(1); else if (e.key === 'ArrowLeft') aller(-1);
+  else if (e.key === 'Escape') document.body.classList.toggle('sans-barre');
+  else if (e.key.toLowerCase() === 'r') retenir(); else if (e.key.toLowerCase() === 't') vue(!document.body.classList.contains('toutes'));
+});
+vue(P.get('vue') === 'toutes');
+</script>
+</body>
+</html>

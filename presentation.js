@@ -2073,9 +2073,20 @@
     const zoomer = (px, py, f) => { const z = Math.max(.02, Math.min(4, cam.z * f)), r = z / cam.z; cam = { z, x: px - (px - cam.x) * r, y: py - (py - cam.y) * r }; appliquer(); };
     const ACTIF = 'button, a, input, [contenteditable], .pt, .pole, .bille, .rail, .ch, .bt, label, .tnote';
     let tir = null;
-    T.addEventListener('pointerdown', e => { if (e.button !== 0 || (e.target.closest && e.target.closest(ACTIF))) return; tir = { x: e.clientX, y: e.clientY, c: { ...cam } }; T.classList.add('tire'); });
-    addEventListener('pointermove', e => { if (!tir) return; cam = { z: tir.c.z, x: tir.c.x + e.clientX - tir.x, y: tir.c.y + e.clientY - tir.y }; appliquer(); });
-    addEventListener('pointerup', () => { tir = null; T.classList.remove('tire'); });
+    // un doigt (ou la souris) glisse ; deux doigts pincent pour zoomer, comme sur iPhone et iPad
+    const doigts = new Map(); let pince = null;
+    const ecart = () => { const [a, b] = [...doigts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    T.addEventListener('pointerdown', e => {
+      if (e.target.closest && e.target.closest(ACTIF)) return;
+      if (e.pointerType === 'touch') { doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (doigts.size === 2) { tir = null; pince = { ...ecart(), c: { ...cam } }; return; } }
+      if (e.button !== 0) return; tir = { x: e.clientX, y: e.clientY, c: { ...cam } }; T.classList.add('tire'); });
+    addEventListener('pointermove', e => {
+      if (doigts.has(e.pointerId)) doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pince && doigts.size === 2) { const g = ecart(), z = Math.max(.02, Math.min(4, pince.c.z * g.d / pince.d)), r = z / pince.c.z;
+        cam = { z, x: g.x - (pince.x - pince.c.x) * r, y: g.y - (pince.y - pince.c.y) * r }; appliquer(); return; }
+      if (!tir) return; cam = { z: tir.c.z, x: tir.c.x + e.clientX - tir.x, y: tir.c.y + e.clientY - tir.y }; appliquer(); });
+    const lacher = e => { doigts.delete(e.pointerId); if (doigts.size < 2) pince = null; tir = null; T.classList.remove('tire'); };
+    addEventListener('pointerup', lacher); addEventListener('pointercancel', lacher);
     T.addEventListener('wheel', e => {
       e.preventDefault(); e.stopPropagation();
       if (e.ctrlKey || e.metaKey) zoomer(e.clientX, e.clientY, Math.exp(-e.deltaY * .01));
